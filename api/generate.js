@@ -4,9 +4,17 @@ import { COMPACT_EXAMPLES, SCHEMAS, VALID_THEMES, VALID_TYPES } from "./_schemas
 const MAX_PROMPT_CHARS = 2000;
 const RATE_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
 const RATE_MAX_SERVER_REQ = 8; // per IP when using server-side GEMINI_API_KEY
-const ipBuckets = new Map();
+const MODEL_CACHE_TTL_MS = 30 * 60 * 1000;
 
-const DEFAULT_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash"];
+const ipBuckets = new Map();
+let cachedModels = { list: [], expiresAt: 0 };
+
+const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta";
+const FALLBACK_MODELS = [
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
+  "gemini-2.0-flash"
+];
 
 function parseBody(req) {
   if (!req.body) return {};
@@ -72,13 +80,52 @@ function getServerGeminiKey() {
   return (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
 }
 
-function getCandidateModels() {
-  const custom = (process.env.GEMINI_MODEL || "").trim();
-  if (custom) return [custom, ...DEFAULT_MODELS.filter((m) => m !== custom)];
-  return DEFAULT_MODELS;
+function isUsableTextModel(id) {
+  if (!id.startsWith("gemini-")) return false;
+  const skip = ["embedding", "tts", "image", "audio", "live", "vision", "robotics", "computer-use", "deep-research"];
+  return !skip.some((token) => id.includes(token));
 }
 
-async function requestGeminiEndpoint(url, apiKey, systemPrompt, userPrompt) {
+function rankModel(id) {
+  let score = 0;
+  if (id.includes("flash")) score += 50;
+  if (id.includes("lite")) score -= 5;
+  if (id.includes("preview") || id.includes("exp")) score -= 8;
+  const ver = id.match(/^gemini-(\d+(?:\.\d+)?)/);
+  if (ver) score += parseFloat(ver[1]) * 10;
+  return score;
+}
+
+async function discoverFlashModels(apiKey) {
+  const now = Date.now();
+  if (cachedModels.list.length > 0 && now < cachedModels.expiresAt) {
+    return cachedModels.list;
+  }
+
+  try {
+    const res = await fetch(`${GEMINI_API_BASE}/models?pageSize=100`, {
+      headers: { "x-goog-api-key": apiKey }
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    const models = (data?.models || [])
+      .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent"))
+      .map((m) => String(m.name || "").replace(/^models\//, ""))
+      .filter(isUsableTextModel)
+      .sort((a, b) => rankModel(b) - rankModel(a))
+      .slice(0, 6);
+
+    if (models.length > 0) {
+      cachedModels = { list: models, expiresAt: now + MODEL_CACHE_TTL_MS };
+    }
+    return models;
+  } catch {
+    return [];
+  }
+}
+
+async function requestGemini(model, apiKey, systemPrompt, userPrompt) {
+  const url = `${GEMINI_API_BASE}/models/${encodeURIComponent(model)}:generateContent`;
   const response = await fetch(url, {
     method: "POST",
     headers: {
@@ -97,42 +144,42 @@ async function requestGeminiEndpoint(url, apiKey, systemPrompt, userPrompt) {
 
   if (!response.ok) {
     const errText = await response.text().catch(() => "");
-    throw Object.assign(new Error(`Google Gemini HTTP ${response.status}: ${errText.slice(0, 240)}`), {
-      status: response.status
+    let detail = errText.slice(0, 280);
+    try {
+      const parsed = JSON.parse(errText);
+      if (parsed?.error?.message) detail = parsed.error.message;
+    } catch {}
+    throw Object.assign(new Error(`Gemini [${model}] HTTP ${response.status}: ${detail}`), {
+      status: response.status,
+      model
     });
   }
 
   const data = await response.json();
   const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) throw new Error("Empty response from Google Gemini");
+  if (!text) throw new Error(`Gemini [${model}] returned an empty response`);
   return text;
 }
 
 async function callGoogleGemini(apiKey, systemPrompt, userPrompt) {
-  const models = getCandidateModels();
-  // Support both Google AI Studio keys (AIza... / AQ....) and Vertex AI Express keys (AQ....)
-  const endpoints = apiKey.startsWith("AQ.")
-    ? [
-        (m) => `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,
-        (m) => `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(m)}:generateContent`
-      ]
-    : [
-        (m) => `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`
-      ];
+  const custom = (process.env.GEMINI_MODEL || "").trim();
+  const discovered = await discoverFlashModels(apiKey);
+  const candidates = [...new Set([
+    ...(custom ? [custom] : []),
+    ...discovered,
+    ...FALLBACK_MODELS
+  ])];
 
   let lastErr = null;
-  for (const makeUrl of endpoints) {
-    for (const model of models) {
-      try {
-        const text = await requestGeminiEndpoint(makeUrl(model), apiKey, systemPrompt, userPrompt);
-        return { text, modelUsed: model };
-      } catch (err) {
-        lastErr = err;
-        // Try next model on 404/429; try alternate Google endpoint on 400/401/403
-        if (err?.status === 404 || err?.status === 429) continue;
-        if (err?.status === 400 || err?.status === 401 || err?.status === 403) break;
-        throw err;
-      }
+  for (const model of candidates) {
+    try {
+      const text = await requestGemini(model, apiKey, systemPrompt, userPrompt);
+      return { text, modelUsed: model };
+    } catch (err) {
+      lastErr = err;
+      // Retry next candidate on model-not-found or model-specific quota exhaustion
+      if (err?.status === 404 || err?.status === 429) continue;
+      throw err;
     }
   }
   throw lastErr || new Error("Google Gemini request failed");
@@ -142,12 +189,17 @@ export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
 
   if (req.method === "GET") {
-    return res.status(200).json({
+    const serverKey = getServerGeminiKey();
+    const payload = {
       ok: true,
       version: VERSION,
       provider: "gemini",
-      serverKeyConfigured: Boolean(getServerGeminiKey())
-    });
+      serverKeyConfigured: Boolean(serverKey)
+    };
+    if (req.query?.check === "models" && serverKey) {
+      payload.models = await discoverFlashModels(serverKey);
+    }
+    return res.status(200).json(payload);
   }
 
   if (req.method !== "POST") {
@@ -205,7 +257,6 @@ export default async function handler(req, res) {
     let checkRes = check(jsonText);
     let repaired = false;
 
-    // 1 automatic self-repair pass using Trazo's exact path + hint diagnostics
     if (!checkRes.ok) {
       const errorList = checkRes.issues
         .filter((i) => i.severity === "error")
@@ -234,9 +285,7 @@ export default async function handler(req, res) {
     let formattedJson = jsonText;
     try {
       formattedJson = JSON.stringify(JSON.parse(jsonText), null, 2);
-    } catch {
-      // Keep raw jsonText so the user can inspect/fix in the live editor
-    }
+    } catch {}
 
     if (!checkRes.ok) {
       return res.status(200).json({
@@ -260,10 +309,10 @@ export default async function handler(req, res) {
       model: modelUsed
     });
   } catch (err) {
-    const status = err?.status === 401 || err?.status === 403 ? 401 : err?.status === 429 ? 429 : 502;
+    const status = err?.status === 401 || err?.status === 403 ? err.status : err?.status === 429 ? 429 : 502;
     return res.status(status).json({
       ok: false,
-      code: status === 401 ? "BAD_API_KEY" : status === 429 ? "PROVIDER_RATE_LIMIT" : "PROVIDER_ERROR",
+      code: status === 401 || status === 403 ? "BAD_API_KEY" : status === 429 ? "PROVIDER_RATE_LIMIT" : "PROVIDER_ERROR",
       error: err instanceof Error ? err.message : "Google Gemini generation failed"
     });
   }
