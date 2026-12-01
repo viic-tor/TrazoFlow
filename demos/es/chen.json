@@ -1,0 +1,84 @@
+{
+  "type": "chen",
+  "title": "Universidad",
+  "description": "Los estudiantes se inscriben en secciones de cursos; los profesores dictan secciones y pertenecen a departamentos.",
+  "entities": [
+    {
+      "id": "estudiante",
+      "label": "Estudiante",
+      "attributes": [
+        { "name": "id_estudiante", "kind": "key" },
+        { "name": "nombre", "children": ["nombres", "apellidos"] },
+        { "name": "correos", "kind": "multivalued" },
+        "fecha_nacimiento",
+        { "name": "edad", "kind": "derived" }
+      ]
+    },
+    {
+      "id": "curso",
+      "label": "Curso",
+      "attributes": [{ "name": "codigo", "kind": "key" }, "titulo", "creditos"]
+    },
+    {
+      "id": "seccion",
+      "label": "Sección",
+      "weak": true,
+      "note": "Solo se identifica junto con su curso.",
+      "attributes": [{ "name": "num_seccion", "kind": "partial" }, "periodo"]
+    },
+    {
+      "id": "profesor",
+      "label": "Profesor",
+      "attributes": [{ "name": "id_profesor", "kind": "key" }, "nombre", "oficina"]
+    },
+    {
+      "id": "departamento",
+      "label": "Departamento",
+      "attributes": [{ "name": "id_depto", "kind": "key" }, "nombre"]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "inscribe",
+      "label": "INSCRIBE",
+      "attributes": ["nota"],
+      "participants": [
+        { "entity": "estudiante", "cardinality": "N" },
+        { "entity": "seccion", "cardinality": "M" }
+      ]
+    },
+    {
+      "id": "tiene",
+      "label": "TIENE",
+      "identifying": true,
+      "participants": [
+        { "entity": "curso", "cardinality": "1" },
+        { "entity": "seccion", "cardinality": "N", "total": true }
+      ]
+    },
+    {
+      "id": "dicta",
+      "label": "DICTA",
+      "participants": [
+        { "entity": "profesor", "cardinality": "1" },
+        { "entity": "seccion", "cardinality": "N", "total": true }
+      ]
+    },
+    {
+      "id": "pertenece",
+      "label": "PERTENECE",
+      "participants": [
+        { "entity": "profesor", "cardinality": "N", "total": true },
+        { "entity": "departamento", "cardinality": "1" }
+      ]
+    },
+    {
+      "id": "ofrece",
+      "label": "OFRECE",
+      "participants": [
+        { "entity": "departamento", "cardinality": "1" },
+        { "entity": "curso", "cardinality": "N", "total": true }
+      ]
+    }
+  ]
+}

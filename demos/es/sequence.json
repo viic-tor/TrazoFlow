@@ -1,0 +1,44 @@
+{
+  "type": "sequence",
+  "title": "Proceso de Pago",
+  "description": "Cómo un carrito de compras se convierte en un pedido pagado.",
+  "participants": [
+    { "id": "comprador", "label": "Comprador", "kind": "actor" },
+    { "id": "web", "label": "Tienda Web" },
+    { "id": "pedidos", "label": "API de Pedidos" },
+    { "id": "stock", "label": "Inventario", "kind": "database" },
+    { "id": "psp", "label": "Pasarela de Pago", "kind": "external" },
+    { "id": "eventos", "label": "Eventos de Pedido", "kind": "queue" }
+  ],
+  "messages": [
+    "comprador -> web: Realizar pedido",
+    "web -> pedidos: POST /pedidos",
+    "pedidos -> stock: Reservar artículos",
+    {
+      "alt": [
+        {
+          "when": "todos los artículos disponibles",
+          "messages": [
+            "stock --> pedidos: ID de reserva",
+            "pedidos -> psp: Cobrar tarjeta",
+            {
+              "loop": {
+                "when": "hasta confirmar, máx. 3 intentos",
+                "messages": ["psp --> pedidos: Pendiente", "pedidos -> pedidos: Esperar con backoff"]
+              }
+            },
+            "psp --> pedidos: Cobro capturado",
+            "pedidos ~> eventos: pedido.pagado"
+          ]
+        },
+        {
+          "when": "faltan artículos",
+          "messages": ["stock --> pedidos: Sin stock", "pedidos --> web: 409 Conflicto"]
+        }
+      ]
+    },
+    { "note": "Las reservas caducan tras 15 minutos.", "over": ["pedidos", "stock"] },
+    "pedidos --> web: 201 Creado",
+    "web --> comprador: Confirmación de pedido"
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "type": "workflow",
+  "title": "Solicitud de Compra",
+  "description": "Desde la solicitud interna de un equipo hasta el pago de la factura al proveedor.",
+  "lanes": [
+    { "id": "solicitante", "label": "Solicitante", "steps": ["inicio", "enviar", "fin"] },
+    { "id": "compras", "label": "Compras", "steps": ["evaluar", "rechazar", "proveedor", "ordenar", "entrega"] },
+    { "id": "finanzas", "label": "Finanzas", "steps": ["pagar", "confirmado"] }
+  ],
+  "steps": [
+    { "id": "inicio", "kind": "start", "label": "Inicio" },
+    { "id": "enviar", "label": "Enviar solicitud", "note": "Artículo, cantidad y centro de costos." },
+    { "id": "evaluar", "label": "¿Dentro del presupuesto?", "kind": "decision" },
+    { "id": "rechazar", "label": "Notificar rechazo" },
+    { "id": "proveedor", "label": "Alta de proveedor", "kind": "subprocess", "note": "Se omite si el proveedor ya está aprobado." },
+    { "id": "ordenar", "label": "Emitir orden" },
+    { "id": "entrega", "label": "Esperar entrega", "kind": "wait" },
+    { "id": "pagar", "label": "Enviar pago" },
+    { "id": "confirmado", "label": "¿Banco aceptó?", "kind": "decision" },
+    { "id": "fin", "kind": "end", "label": "Fin" }
+  ],
+  "edges": [
+    "inicio -> enviar",
+    "enviar -> evaluar",
+    "evaluar -> proveedor: aprobado",
+    "evaluar -> rechazar: excede presupuesto",
+    "rechazar -> fin",
+    "proveedor -> ordenar",
+    "ordenar -> entrega",
+    "ordenar ~> pagar: factura",
+    "entrega -> pagar",
+    "pagar -> confirmado",
+    "confirmado -> pagar: reintentar",
+    "confirmado -> fin: liquidado"
+  ]
+}

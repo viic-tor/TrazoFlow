@@ -1,0 +1,33 @@
+{
+  "type": "state",
+  "title": "Orden de Compra",
+  "description": "Ciclo de vida de una orden: el camino principal va de Borrador a Entregada; las rechazadas y canceladas salen del flujo.",
+  "states": [
+    { "id": "inicio", "kind": "initial" },
+    { "id": "borrador", "label": "Borrador" },
+    { "id": "enviada", "label": "Enviada" },
+    { "id": "aprobada", "label": "Aprobada" },
+    { "id": "pagada", "label": "Pagada" },
+    { "id": "despachada", "label": "Despachada" },
+    { "id": "entregada", "label": "Entregada" },
+    { "id": "rechazada", "label": "Rechazada", "kind": "exception" },
+    { "id": "cancelada", "label": "Cancelada", "kind": "exception" },
+    { "id": "fin", "kind": "final" }
+  ],
+  "transitions": [
+    "inicio -> borrador: crear",
+    "borrador -> borrador: editar",
+    "borrador -> enviada: enviar",
+    "enviada -> aprobada: aprobar",
+    "enviada -> rechazada: rechazar",
+    "rechazada -> borrador: corregir",
+    "aprobada -> pagada: pagar",
+    "pagada -> despachada: despachar",
+    "despachada -> entregada: entregar",
+    "entregada -> fin: cerrar",
+    "borrador -> cancelada: cancelar",
+    "enviada -> cancelada: cancelar",
+    "aprobada -> cancelada: cancelar",
+    "cancelada -> fin: cerrar"
+  ]
+}

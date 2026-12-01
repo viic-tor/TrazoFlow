@@ -1,0 +1,1419 @@
+<!DOCTYPE html>
+<html lang="es" data-mode="dark" data-scanlines="on">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TRAZOFLOW // LAB — Generador Interactivo de Diagramas</title>
+  <style>
+    :root {
+      --bg: #050505;
+      --bg-panel: #0c0c0c;
+      --bg-elev: #141414;
+      --bg-code: #080808;
+      --fg: #efefef;
+      --fg-strong: #ffffff;
+      --fg-muted: #9a9a9a;
+      --fg-dim: #616161;
+      --border: #262626;
+      --border-strong: #666666;
+      --inv-bg: #ffffff;
+      --inv-fg: #050505;
+      --grid-line: rgba(255, 255, 255, 0.032);
+      --scanline: rgba(255, 255, 255, 0.028);
+      --font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    html[data-mode="light"] {
+      --bg: #f5f5f5;
+      --bg-panel: #ffffff;
+      --bg-elev: #eaeaea;
+      --bg-code: #f0f0f0;
+      --fg: #141414;
+      --fg-strong: #000000;
+      --fg-muted: #4c4c4c;
+      --fg-dim: #737373;
+      --border: #cccccc;
+      --border-strong: #6e6e6e;
+      --inv-bg: #050505;
+      --inv-fg: #ffffff;
+      --grid-line: rgba(0, 0, 0, 0.04);
+      --scanline: rgba(0, 0, 0, 0.03);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      line-height: 1.55;
+    }
+
+    body {
+      margin: 0;
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+      background-size: 32px 32px;
+      color: var(--fg);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    html[data-scanlines="on"] body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9999;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent 0px,
+        transparent 2px,
+        var(--scanline) 2px,
+        var(--scanline) 3px
+      );
+    }
+
+    a {
+      color: var(--fg-strong);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    a:hover {
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      text-decoration: none;
+    }
+
+    ::selection { background: var(--inv-bg); color: var(--inv-fg); }
+
+    .ic {
+      width: 14px;
+      height: 14px;
+      display: inline-block;
+      vertical-align: -2px;
+      flex: 0 0 auto;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: square;
+      stroke-linejoin: miter;
+    }
+    .ic-sm { width: 12px; height: 12px; }
+
+    /* Custom Monochrome Scrollbars */
+    @supports not selector(::-webkit-scrollbar) {
+      * { scrollbar-width: thin; scrollbar-color: var(--border-strong) var(--bg); }
+    }
+    ::-webkit-scrollbar { width: 12px; height: 12px; }
+    ::-webkit-scrollbar-track {
+      background-color: var(--bg);
+      background-image: repeating-linear-gradient(0deg, transparent 0px, transparent 5px, var(--border) 5px, var(--border) 6px);
+      border-left: 1px solid var(--border-strong);
+    }
+    ::-webkit-scrollbar-track:horizontal {
+      background-image: repeating-linear-gradient(90deg, transparent 0px, transparent 5px, var(--border) 5px, var(--border) 6px);
+      border-left: none;
+      border-top: 1px solid var(--border-strong);
+    }
+    ::-webkit-scrollbar-thumb {
+      background-color: var(--bg-elev);
+      border: 1px solid var(--fg-muted);
+      box-shadow: inset 0 0 0 2px var(--bg);
+    }
+    ::-webkit-scrollbar-thumb:hover { background-color: var(--fg-strong); border-color: var(--fg-strong); box-shadow: none; }
+    ::-webkit-scrollbar-corner { background: var(--bg); border-top: 1px solid var(--border-strong); border-left: 1px solid var(--border-strong); }
+    ::-webkit-scrollbar-button { display: none; width: 12px; height: 12px; background-color: var(--bg-panel); background-repeat: no-repeat; background-position: center; background-size: 7px 7px; border: 1px solid var(--border-strong); }
+    ::-webkit-scrollbar-button:single-button { display: block; }
+    ::-webkit-scrollbar-button:single-button:vertical:decrement { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M4 1.5L7.5 6.5H.5Z' fill='%23ffffff'/%3E%3C/svg%3E"); }
+    ::-webkit-scrollbar-button:single-button:vertical:increment { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M4 6.5L.5 1.5h7Z' fill='%23ffffff'/%3E%3C/svg%3E"); }
+    ::-webkit-scrollbar-button:single-button:hover { background-color: var(--inv-bg); border-color: var(--inv-bg); }
+    ::-webkit-scrollbar-button:single-button:vertical:decrement:hover { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M4 1.5L7.5 6.5H.5Z' fill='%23050505'/%3E%3C/svg%3E"); }
+    ::-webkit-scrollbar-button:single-button:vertical:increment:hover { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M4 6.5L.5 1.5h7Z' fill='%23050505'/%3E%3C/svg%3E"); }
+    html[data-mode="light"]::-webkit-scrollbar-button:single-button:vertical:decrement { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M4 1.5L7.5 6.5H.5Z' fill='%23050505'/%3E%3C/svg%3E"); }
+    html[data-mode="light"]::-webkit-scrollbar-button:single-button:vertical:increment { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M4 6.5L.5 1.5h7Z' fill='%23050505'/%3E%3C/svg%3E"); }
+    html[data-mode="light"]::-webkit-scrollbar-button:single-button:vertical:decrement:hover { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M4 1.5L7.5 6.5H.5Z' fill='%23ffffff'/%3E%3C/svg%3E"); }
+    html[data-mode="light"]::-webkit-scrollbar-button:single-button:vertical:increment:hover { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M4 6.5L.5 1.5h7Z' fill='%23ffffff'/%3E%3C/svg%3E"); }
+
+    textarea::-webkit-scrollbar, .builder-diag::-webkit-scrollbar { width: 8px; height: 8px; }
+    textarea::-webkit-scrollbar-button, .builder-diag::-webkit-scrollbar-button { display: none; }
+    textarea::-webkit-scrollbar-track, .builder-diag::-webkit-scrollbar-track { background-image: none; background-color: var(--bg-code); border-left: 1px solid var(--border); }
+    textarea::-webkit-scrollbar-thumb, .builder-diag::-webkit-scrollbar-thumb { background-color: var(--border-strong); border: 1px solid var(--bg-code); box-shadow: none; }
+    textarea::-webkit-scrollbar-thumb:hover, .builder-diag::-webkit-scrollbar-thumb:hover { background-color: var(--fg-strong); }
+
+    /* Topbar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 150;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border-strong);
+      padding: 8px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .brand-tag {
+      background: var(--bg-panel);
+      color: var(--fg-strong);
+      border: 1px solid var(--border-strong);
+      font-weight: 800;
+      font-size: 12px;
+      padding: 3px 9px;
+      letter-spacing: 0.09em;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .brand-tag:hover { background: var(--inv-bg); color: var(--inv-fg); border-color: var(--inv-bg); }
+
+    .lab-badge-active {
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      border: 1px solid var(--inv-bg);
+      font-weight: 800;
+      font-size: 12px;
+      padding: 3px 10px;
+      letter-spacing: 0.09em;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .top-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+    .lang-switch {
+      display: inline-flex;
+      align-items: stretch;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-panel);
+    }
+
+    .lang-label {
+      display: inline-flex;
+      align-items: center;
+      padding: 0 7px;
+      border-right: 1px solid var(--border);
+      color: var(--fg-muted);
+    }
+
+    .lang-btn {
+      appearance: none;
+      background: transparent;
+      color: var(--fg-muted);
+      border: none;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      cursor: pointer;
+    }
+    .lang-btn:hover { color: var(--fg-strong); }
+    .lang-btn.active { background: var(--inv-bg); color: var(--inv-fg); }
+
+    .btn {
+      appearance: none;
+      background: var(--bg-panel);
+      color: var(--fg);
+      border: 1px solid var(--border-strong);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 5px 10px;
+      cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover:not(:disabled), .btn.active { background: var(--inv-bg); color: var(--inv-fg); border-color: var(--inv-bg); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      border-color: var(--inv-bg);
+      font-weight: 800;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--bg-panel);
+      color: var(--fg-strong);
+      border-color: var(--fg-strong);
+    }
+
+    .badge {
+      border: 1px solid var(--border-strong);
+      padding: 2px 7px;
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .badge-inv { background: var(--inv-bg); color: var(--inv-fg); border-color: var(--inv-bg); font-weight: 800; }
+
+    /* Main Workspace */
+    .lab-main {
+      flex: 1 1 auto;
+      max-width: 1480px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 16px 20px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .lab-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .lab-head h1 {
+      margin: 0;
+      font-size: 18px;
+      color: var(--fg-strong);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .lab-head p {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--fg-muted);
+    }
+
+    .builder-shell {
+      border: 1px solid var(--border-strong);
+      background: var(--bg-panel);
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+    }
+
+    .builder-ai-panel {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border-strong);
+      background: var(--bg-elev);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .builder-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 10.5px;
+      text-transform: uppercase;
+      color: var(--fg-muted);
+      margin-bottom: 4px;
+      letter-spacing: 0.06em;
+    }
+
+    .field select,
+    .field input[type="password"],
+    .field textarea {
+      width: 100%;
+      background: var(--bg-code);
+      color: var(--fg-strong);
+      border: 1px solid var(--border-strong);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      padding: 6px 8px;
+    }
+
+    .field select:focus,
+    .field input[type="password"]:focus,
+    .field textarea:focus {
+      outline: 2px solid var(--fg-strong);
+      outline-offset: 1px;
+    }
+
+    .builder-prompt-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .builder-prompt-row textarea {
+      min-height: 62px;
+      resize: vertical;
+      line-height: 1.45;
+    }
+
+    .builder-presets {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--fg-muted);
+    }
+
+    .preset-btn {
+      appearance: none;
+      background: var(--bg-code);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 3px 8px;
+      cursor: pointer;
+    }
+    .preset-btn:hover { background: var(--inv-bg); color: var(--inv-fg); border-color: var(--inv-bg); }
+
+    .key-status-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--fg-muted);
+      border-top: 1px dashed var(--border);
+      padding-top: 8px;
+    }
+
+    .builder-stage {
+      display: grid;
+      grid-template-columns: minmax(360px, 490px) minmax(0, 1fr);
+      min-height: 620px;
+      flex: 1 1 auto;
+    }
+
+    .builder-left {
+      border-right: 1px solid var(--border-strong);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--bg-code);
+    }
+
+    .pane-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 7px 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-panel);
+      font-size: 11px;
+      color: var(--fg-muted);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .wb-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+    .builder-editor {
+      flex: 1 1 auto;
+      width: 100%;
+      border: none;
+      background: var(--bg-code);
+      color: var(--fg-strong);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.5;
+      padding: 12px 14px;
+      resize: none;
+      outline: none;
+      tab-size: 2;
+    }
+
+    .builder-diag {
+      flex: 0 0 auto;
+      max-height: 160px;
+      overflow-y: auto;
+      border-top: 1px solid var(--border-strong);
+      background: var(--bg-panel);
+      padding: 8px 12px;
+      font-size: 11.5px;
+    }
+
+    .builder-diag-line { padding: 3px 0; border-bottom: 1px dotted var(--border); }
+    .builder-diag-line:last-child { border-bottom: none; }
+
+    .builder-right {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--bg);
+    }
+
+    .wb-iframe { width: 100%; flex: 1 1 auto; border: 0; display: block; background: var(--bg); }
+
+    .builder-empty {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      text-align: center;
+      color: var(--fg-muted);
+      gap: 10px;
+      font-size: 12.5px;
+    }
+    .builder-empty strong { color: var(--fg-strong); text-transform: uppercase; letter-spacing: 0.06em; }
+
+    code { background: var(--bg-elev); border: 1px solid var(--border); padding: 0 4px; font-size: 0.92em; color: var(--fg-strong); }
+
+    footer {
+      border-top: 1px solid var(--border-strong);
+      padding: 14px 20px;
+      font-size: 11.5px;
+      color: var(--fg-muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg);
+    }
+
+    @media (max-width: 1024px) {
+      .builder-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .builder-prompt-row { grid-template-columns: 1fr; }
+      .builder-stage { grid-template-columns: 1fr; min-height: auto; }
+      .builder-left { border-right: none; border-bottom: 1px solid var(--border-strong); height: 420px; }
+      .builder-right { height: 540px; }
+    }
+
+    @media (max-width: 640px) {
+      .lab-main { padding: 12px; }
+      .builder-grid-3 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <!-- INLINE MONOCHROME SVG ICON SPRITE (ZERO EMOJIS) -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+    <symbol id="ic-terminal" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></symbol>
+    <symbol id="ic-spark" viewBox="0 0 24 24"><polygon points="12 2 14.8 9.2 22 12 14.8 14.8 12 22 9.2 14.8 2 12 9.2 9.2 12 2"/></symbol>
+    <symbol id="ic-back" viewBox="0 0 24 24"><line x1="20" y1="12" x2="4" y2="12"/><polyline points="10 18 4 12 10 6"/></symbol>
+    <symbol id="ic-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13"/><path d="M5 15H4V4h11v1"/></symbol>
+    <symbol id="ic-download" viewBox="0 0 24 24"><path d="M21 15v4H3v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
+    <symbol id="ic-ext" viewBox="0 0 24 24"><path d="M18 13v6H5V6h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></symbol>
+    <symbol id="ic-refresh" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></symbol>
+    <symbol id="ic-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+    <symbol id="ic-contrast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="ic-scan" viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></symbol>
+  </svg>
+
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="brand-group">
+      <a class="brand-tag" href="index.html">
+        <svg class="ic" aria-hidden="true"><use href="#ic-terminal"/></svg>
+        <span>TRAZOFLOW</span>
+      </a>
+      <span class="lab-badge-active">
+        <svg class="ic ic-sm" aria-hidden="true"><use href="#ic-spark"/></svg>
+        <span>LAB</span>
+      </span>
+      <a class="btn" href="index.html">
+        <svg class="ic ic-sm" aria-hidden="true"><use href="#ic-back"/></svg>
+        <span data-i18n="backGuide">Volver a la guía</span>
+      </a>
+    </div>
+
+    <div class="top-actions">
+      <span class="badge" id="engineStatusBadge">API: CHECKING...</span>
+      <div class="lang-switch" role="group" aria-label="Language">
+        <span class="lang-label"><svg class="ic ic-sm" aria-hidden="true"><use href="#ic-globe"/></svg></span>
+        <button type="button" class="lang-btn active" data-langbtn="es">ES</button>
+        <button type="button" class="lang-btn" data-langbtn="en">EN</button>
+      </div>
+      <button type="button" class="btn" id="toggleScanlines">
+        <svg class="ic ic-sm" aria-hidden="true"><use href="#ic-scan"/></svg>
+        <span id="scanLabel">SCAN: ON</span>
+      </button>
+      <button type="button" class="btn" id="toggleMode">
+        <svg class="ic ic-sm" aria-hidden="true"><use href="#ic-contrast"/></svg>
+        <span id="modeLabel">B/N</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="lab-main">
+    <div class="lab-head">
+      <div>
+        <h1 data-i18n="heading">TRAZOFLOW // LAB INTERACTIVO (IA + EDITOR JSON)</h1>
+        <p data-i18n="subheading">Genera diagramas Trazo desde un prompt con proveedores gratuitos ($0) o edita y compila JSON semántico en vivo.</p>
+      </div>
+    </div>
+
+    <div class="builder-shell">
+      <!-- OPTION 2: GOOGLE GEMINI PROMPT GENERATOR ($0 FREE TIER + BYOK) -->
+      <div class="builder-ai-panel">
+        <div class="builder-grid-3">
+          <div class="field">
+            <label for="bldType" data-i18n="type">Tipo de diagrama</label>
+            <select id="bldType"></select>
+          </div>
+          <div class="field">
+            <label for="bldTheme" data-i18n="theme">Tema del diagrama</label>
+            <select id="bldTheme"></select>
+          </div>
+          <div class="field">
+            <label for="bldApiKey" data-i18n="apiKey">Google Gemini API Key (opcional si está en Vercel)</label>
+            <input type="password" id="bldApiKey" autocomplete="off" />
+          </div>
+        </div>
+
+        <div class="builder-prompt-row">
+          <div class="field" style="margin:0">
+            <label for="bldPrompt" data-i18n="promptLabel">Describe tu sistema o flujo (Prompt para IA)</label>
+            <textarea id="bldPrompt"></textarea>
+          </div>
+          <button type="button" class="btn btn-primary" id="bldGenerateBtn" style="align-self:end;height:62px;padding:0 18px;white-space:nowrap">
+            <svg class="ic" aria-hidden="true"><use href="#ic-spark"/></svg>
+            <span id="bldGenLabel" data-i18n="generateBtn">Generar con IA</span>
+          </button>
+        </div>
+
+        <div class="builder-presets">
+          <span data-i18n="presetsLbl">Ideas rápidas:</span>
+          <div id="bldPresetBtns" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+        </div>
+
+        <div class="key-status-bar">
+          <span id="bldKeyStatus"></span>
+          <span id="bldFreeLinks"></span>
+        </div>
+      </div>
+
+      <!-- OPTION 1: LIVE JSON EDITOR -> TRAZO RENDER ($0 NO API KEY) -->
+      <div class="builder-stage">
+        <div class="builder-left">
+          <div class="pane-head">
+            <span data-i18n="editorHead">EDITOR JSON SEMÁNTICO (GRATIS · CTRL+ENTER)</span>
+            <div class="wb-group">
+              <button type="button" class="btn" id="bldLoadTemplate" data-i18n="loadTpl">Plantilla</button>
+              <button type="button" class="btn" id="bldCopyJsonBtn">
+                <svg class="ic ic-sm" aria-hidden="true"><use href="#ic-copy"/></svg>
+                <span data-i18n="copy">Copiar</span>
+              </button>
+              <button type="button" class="btn btn-primary" id="bldRenderBtn" style="padding:4px 10px;font-size:11px">
+                <svg class="ic ic-sm" aria-hidden="true"><use href="#ic-refresh"/></svg>
+                <span id="bldRenderLabel" data-i18n="compileBtn">Compilar</span>
+              </button>
+            </div>
+          </div>
+          <textarea id="bldJson" class="builder-editor" spellcheck="false" aria-label="Trazo JSON editor"></textarea>
+          <div class="builder-diag" id="bldDiag"></div>
+        </div>
+
+        <div class="builder-right">
+          <div class="pane-head">
+            <span data-i18n="previewHead">VISTA PREVIA INTERACTIVA (TRAZO)</span>
+            <div class="wb-group">
+              <button type="button" class="btn" id="bldDownloadHtml" disabled>
+                <svg class="ic ic-sm" aria-hidden="true"><use href="#ic-download"/></svg>
+                <span data-i18n="downloadHtml">Descargar .HTML</span>
+              </button>
+              <button type="button" class="btn" id="bldOpenTab" disabled>
+                <span data-i18n="openFull">Pantalla completa</span>
+                <svg class="ic ic-sm" aria-hidden="true"><use href="#ic-ext"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="builder-empty" id="bldEmpty">
+            <svg class="ic" style="width:28px;height:28px"><use href="#ic-terminal"/></svg>
+            <strong data-i18n="emptyTitle">LISTO PARA CONSTRUIR</strong>
+            <span data-i18n="emptySub">Pulsa Compilar para renderizar el JSON gratis al instante, o escribe un prompt y genera el diagrama con IA.</span>
+          </div>
+          <iframe id="bldIframe" class="wb-iframe" style="display:none" title="Compiled Trazo diagram"></iframe>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div data-i18n-html="footerLeft"></div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+      <a href="index.html" data-i18n="backGuide">Volver a la guía</a>
+      <span>·</span>
+      <a href="https://github.com/heidenber/trazo" target="_blank" rel="noopener">github.com/heidenber/trazo</a>
+      <span>·</span>
+      <a href="https://github.com/viic-tor/TrazoFlow" target="_blank" rel="noopener">viic-tor/TrazoFlow</a>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const root = document.documentElement;
+      const params = new URLSearchParams(location.search);
+      const VALID_TYPES = ["architecture", "workflow", "erd", "sequence", "chen", "state", "class"];
+      const initType = VALID_TYPES.includes(params.get("type")) ? params.get("type") : "architecture";
+
+      const state = {
+        lang: (function () {
+          try { return localStorage.getItem("trazoflow_lang") === "en" ? "en" : "es"; } catch (e) { return "es"; }
+        })(),
+        serverOnline: false,
+        serverKeyConfigured: false,
+        lastBuiltHtml: ""
+      };
+
+      try {
+        const savedMode = localStorage.getItem("trazoflow_mode");
+        if (savedMode === "light" || savedMode === "dark") root.setAttribute("data-mode", savedMode);
+      } catch (e) {}
+
+      const I18N = {
+        es: {
+          pageTitle: "TRAZOFLOW // LAB — Generador Interactivo de Diagramas",
+          backGuide: "Volver a la guía",
+          heading: "TRAZOFLOW // LAB INTERACTIVO (IA + EDITOR JSON)",
+          subheading: "Genera diagramas Trazo desde un prompt con Google Gemini ($0) o edita y compila JSON semántico en vivo.",
+          type: "Tipo de diagrama",
+          theme: "Tema del diagrama",
+          apiKey: "Google Gemini API Key (opcional si está en Vercel)",
+          apiKeyPh: "Opcional si GEMINI_API_KEY está en Vercel; o pega tu key",
+          promptLabel: "Describe tu sistema o flujo (Prompt para Google Gemini)",
+          promptPh: "Ej: Arquitectura de una app de entregas con app móvil, API Gateway, pedidos, Redis, Kafka y PostgreSQL...",
+          generateBtn: "Generar con Gemini",
+          generating: "Generando...",
+          presetsLbl: "Ideas rápidas:",
+          editorHead: "EDITOR JSON SEMÁNTICO (GRATIS · CTRL+ENTER)",
+          loadTpl: "Plantilla",
+          copy: "Copiar",
+          copied: "Copiado",
+          compileBtn: "Compilar",
+          compiling: "Compilando...",
+          previewHead: "VISTA PREVIA INTERACTIVA (TRAZO)",
+          downloadHtml: "Descargar .HTML",
+          openFull: "Pantalla completa",
+          emptyTitle: "LISTO PARA CONSTRUIR",
+          emptySub: "Pulsa Compilar para renderizar el JSON gratis al instante, o escribe un prompt y genera el diagrama con Google Gemini.",
+          diagReady: "Listo. Edita el JSON y pulsa Compilar (Ctrl+Enter) o usa un prompt con Google Gemini.",
+          diagOk: "OK — Diagrama compilado correctamente.",
+          diagRepaired: "Auto-reparado con trazo check.",
+          diagOffline: "Modo archivo local (file://): abre la web en Vercel o ejecuta `vercel dev` para activar /api/render y /api/generate.",
+          keyServerReady: "GOOGLE GEMINI ACTIVO EN SERVIDOR ($0) — Genera directo o pega tu propia key.",
+          keyByokOnly: "MODO BYOK ($0) — Configura GEMINI_API_KEY en Vercel o pega tu key de Google Gemini (vive solo en esta pestaña).",
+          freeLinks: 'Key gratuita sin tarjeta: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>',
+          statusOnline: "API EN LÍNEA // TRAZO v0.2.0",
+          statusOffline: "OFFLINE // REQUIERE VERCEL O VERCEL DEV",
+          footerLeft: "TRAZOFLOW LAB // GOOGLE GEMINI + <code>@heidenber/trazo@0.2.0</code>",
+          types: { architecture: "01 Architecture", workflow: "02 Workflow", erd: "03 ERD", sequence: "04 Sequence", chen: "05 Chen", state: "06 State", class: "07 Class" },
+          themes: [["dark", "dark (Graphite)"], ["light", "light (Porcelain)"], ["lagoon", "lagoon (Teal)"], ["dusk", "dusk (Violet)"]]
+        },
+        en: {
+          pageTitle: "TRAZOFLOW // LAB — Interactive Diagram Builder",
+          backGuide: "Back to guide",
+          heading: "TRAZOFLOW // INTERACTIVE LAB (AI + JSON EDITOR)",
+          subheading: "Generate Trazo diagrams from a natural-language prompt using Google Gemini ($0) or edit & compile semantic JSON live.",
+          type: "Diagram type",
+          theme: "Diagram theme",
+          apiKey: "Google Gemini API Key (optional if set in Vercel)",
+          apiKeyPh: "Optional if GEMINI_API_KEY is set in Vercel; or paste your key",
+          promptLabel: "Describe your system or flow (Google Gemini Prompt)",
+          promptPh: "E.g. Delivery app architecture with mobile client, API gateway, orders service, Redis, Kafka and PostgreSQL...",
+          generateBtn: "Generate with Gemini",
+          generating: "Generating...",
+          presetsLbl: "Quick ideas:",
+          editorHead: "SEMANTIC JSON EDITOR (FREE · CTRL+ENTER)",
+          loadTpl: "Template",
+          copy: "Copy",
+          copied: "Copied",
+          compileBtn: "Compile",
+          compiling: "Compiling...",
+          previewHead: "INTERACTIVE PREVIEW (TRAZO)",
+          downloadHtml: "Download .HTML",
+          openFull: "Full screen",
+          emptyTitle: "READY TO BUILD",
+          emptySub: "Click Compile to render JSON for free instantly, or write a prompt and generate the diagram with Google Gemini.",
+          diagReady: "Ready. Edit the JSON and press Compile (Ctrl+Enter) or generate with Google Gemini.",
+          diagOk: "OK — Diagram compiled cleanly.",
+          diagRepaired: "Auto-repaired via trazo check.",
+          diagOffline: "Local file mode (file://): open the Vercel deployment or run `vercel dev` to enable /api/render and /api/generate.",
+          keyServerReady: "GOOGLE GEMINI ACTIVE ON SERVER ($0) — Generate directly or paste your own key.",
+          keyByokOnly: "BYOK MODE ($0) — Set GEMINI_API_KEY in Vercel or paste your Google Gemini key (kept in this tab only).",
+          freeLinks: 'No-card free key: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>',
+          statusOnline: "API ONLINE // TRAZO v0.2.0",
+          statusOffline: "OFFLINE // NEEDS VERCEL OR VERCEL DEV",
+          footerLeft: "TRAZOFLOW LAB // GOOGLE GEMINI + <code>@heidenber/trazo@0.2.0</code>",
+          types: { architecture: "01 Architecture", workflow: "02 Workflow", erd: "03 ERD", sequence: "04 Sequence", chen: "05 Chen", state: "06 State", class: "07 Class" },
+          themes: [["dark", "dark (Graphite)"], ["light", "light (Porcelain)"], ["lagoon", "lagoon (Teal)"], ["dusk", "dusk (Violet)"]]
+        }
+      };
+
+      const TEMPLATES = {
+        es: {
+          architecture: `{
+  "type": "architecture",
+  "title": "Plataforma de Pedidos",
+  "description": "Flujo principal desde la app web hasta el procesamiento asíncrono.",
+  "nodes": [
+    { "id": "usuario", "label": "Cliente", "kind": "user" },
+    { "id": "web", "label": "App Web", "kind": "client" },
+    { "id": "gw", "label": "API Gateway", "kind": "gateway" },
+    { "id": "pedidos", "label": "Servicio Pedidos", "kind": "service", "note": "Valida stock y registra órdenes." },
+    { "id": "db", "label": "PostgreSQL", "kind": "database" },
+    { "id": "cola", "label": "Cola Eventos", "kind": "queue" },
+    { "id": "worker", "label": "Worker Envíos", "kind": "function" }
+  ],
+  "groups": [
+    { "id": "core", "label": "Backend", "children": ["pedidos", "db", "cola"] }
+  ],
+  "edges": [
+    "usuario -> web: navega",
+    "web -> gw: HTTPS",
+    "gw -> pedidos: crear orden",
+    "pedidos -> db: guardar",
+    "pedidos ~> cola: orden.creada",
+    "cola ~> worker: despachar"
+  ]
+}`,
+          workflow: `{
+  "type": "workflow",
+  "title": "Aprobación de Solicitud",
+  "lanes": [
+    { "id": "cliente", "label": "Solicitante", "steps": ["inicio", "enviar", "fin"] },
+    { "id": "revisor", "label": "Revisor", "steps": ["evaluar", "aprobar", "rechazar"] }
+  ],
+  "steps": [
+    { "id": "inicio", "kind": "start", "label": "Inicio" },
+    { "id": "enviar", "label": "Enviar formulario" },
+    { "id": "evaluar", "label": "¿Cumple requisitos?", "kind": "decision" },
+    { "id": "aprobar", "label": "Ejecutar solicitud" },
+    { "id": "rechazar", "label": "Notificar rechazo" },
+    { "id": "fin", "kind": "end", "label": "Fin" }
+  ],
+  "edges": [
+    "inicio -> enviar",
+    "enviar -> evaluar",
+    "evaluar -> aprobar: sí",
+    "evaluar -> rechazar: no",
+    "aprobar -> fin",
+    "rechazar -> fin"
+  ]
+}`,
+          erd: `{
+  "type": "erd",
+  "title": "Usuarios y Pedidos",
+  "tables": [
+    {
+      "id": "usuarios",
+      "columns": ["id uuid pk", "correo text unique", "nombre text"]
+    },
+    {
+      "id": "pedidos",
+      "columns": ["id uuid pk", "usuario_id uuid fk usuarios.id", "total numeric(10, 2)", "estado text"]
+    },
+    {
+      "id": "pagos",
+      "columns": ["id uuid pk", "pedido_id uuid fk pedidos.id unique", "pagado_en timestamp null"]
+    }
+  ]
+}`,
+          sequence: `{
+  "type": "sequence",
+  "title": "Inicio de Sesión",
+  "participants": [
+    { "id": "user", "label": "Usuario", "kind": "actor" },
+    { "id": "api", "label": "Auth API" },
+    { "id": "db", "label": "Usuarios DB", "kind": "database" }
+  ],
+  "messages": [
+    "user -> api: POST /login",
+    "api -> db: Buscar credenciales",
+    {
+      "alt": [
+        { "when": "válidas", "messages": ["db --> api: Registro", "api --> user: 200 JWT"] },
+        { "when": "inválidas", "messages": ["db --> api: No coincide", "api --> user: 401 No autorizado"] }
+      ]
+    }
+  ]
+}`,
+          chen: `{
+  "type": "chen",
+  "title": "Cursos Universitarios",
+  "entities": [
+    { "id": "estudiante", "label": "Estudiante", "attributes": [{ "name": "id", "kind": "key" }, "nombre"] },
+    { "id": "curso", "label": "Curso", "attributes": [{ "name": "codigo", "kind": "key" }, "titulo"] }
+  ],
+  "relationships": [
+    {
+      "id": "inscribe",
+      "label": "INSCRIBE",
+      "attributes": ["nota"],
+      "participants": [
+        { "entity": "estudiante", "cardinality": "N" },
+        { "entity": "curso", "cardinality": "M" }
+      ]
+    }
+  ]
+}`,
+          state: `{
+  "type": "state",
+  "title": "Ciclo de Ticket",
+  "states": [
+    { "id": "s0", "kind": "initial" },
+    { "id": "abierto", "label": "Abierto" },
+    { "id": "progreso", "label": "En Progreso" },
+    { "id": "resuelto", "label": "Resuelto" },
+    { "id": "cancelado", "label": "Cancelado", "kind": "exception" },
+    { "id": "s1", "kind": "final" }
+  ],
+  "transitions": [
+    "s0 -> abierto: crear",
+    "abierto -> progreso: asignar",
+    "progreso -> resuelto: solucionar",
+    "abierto -> cancelado: cancelar",
+    "resuelto -> s1: cerrar",
+    "cancelado -> s1: archivar"
+  ]
+}`,
+          class: `{
+  "type": "class",
+  "title": "Dominio de Pedidos",
+  "classes": [
+    { "id": "Pedido", "attributes": ["+ id: UUID", "- estado: EstadoPedido"], "methods": ["+ total(): Dinero"] },
+    { "id": "LineaPedido", "attributes": ["+ cantidad: int", "+ precio: Dinero"], "methods": ["+ subtotal(): Dinero"] },
+    { "id": "EstadoPedido", "stereotype": "enum", "attributes": ["CREADO", "PAGADO", "CANCELADO"] }
+  ],
+  "relations": [
+    "Pedido 1 *-- 1..* LineaPedido : contiene",
+    "Pedido ..> EstadoPedido"
+  ]
+}`
+        },
+        en: {
+          architecture: `{
+  "type": "architecture",
+  "title": "Orders Platform",
+  "description": "Main flow from web client to async background processing.",
+  "nodes": [
+    { "id": "user", "label": "Customer", "kind": "user" },
+    { "id": "web", "label": "Web App", "kind": "client" },
+    { "id": "gw", "label": "API Gateway", "kind": "gateway" },
+    { "id": "orders", "label": "Orders Service", "kind": "service", "note": "Validates stock and creates orders." },
+    { "id": "db", "label": "PostgreSQL", "kind": "database" },
+    { "id": "queue", "label": "Order Events", "kind": "queue" },
+    { "id": "worker", "label": "Shipping Worker", "kind": "function" }
+  ],
+  "groups": [
+    { "id": "core", "label": "Backend", "children": ["orders", "db", "queue"] }
+  ],
+  "edges": [
+    "user -> web: browses",
+    "web -> gw: HTTPS",
+    "gw -> orders: create order",
+    "orders -> db: save",
+    "orders ~> queue: order.created",
+    "queue ~> worker: dispatch"
+  ]
+}`,
+          workflow: `{
+  "type": "workflow",
+  "title": "Request Approval",
+  "lanes": [
+    { "id": "requester", "label": "Requester", "steps": ["start", "submit", "end"] },
+    { "id": "reviewer", "label": "Reviewer", "steps": ["check", "approve", "reject"] }
+  ],
+  "steps": [
+    { "id": "start", "kind": "start" },
+    { "id": "submit", "label": "Submit form" },
+    { "id": "check", "label": "Meets criteria?", "kind": "decision" },
+    { "id": "approve", "label": "Fulfill request" },
+    { "id": "reject", "label": "Notify rejection" },
+    { "id": "end", "kind": "end" }
+  ],
+  "edges": [
+    "start -> submit",
+    "submit -> check",
+    "check -> approve: yes",
+    "check -> reject: no",
+    "approve -> end",
+    "reject -> end"
+  ]
+}`,
+          erd: `{
+  "type": "erd",
+  "title": "Users and Orders",
+  "tables": [
+    { "id": "users", "columns": ["id uuid pk", "email text unique", "full_name text"] },
+    { "id": "orders", "columns": ["id uuid pk", "user_id uuid fk users.id", "total numeric(10, 2)", "status text"] },
+    { "id": "payments", "columns": ["id uuid pk", "order_id uuid fk orders.id unique", "paid_at timestamp null"] }
+  ]
+}`,
+          sequence: `{
+  "type": "sequence",
+  "title": "User Login",
+  "participants": [
+    { "id": "user", "label": "User", "kind": "actor" },
+    { "id": "api", "label": "Auth API" },
+    { "id": "db", "label": "Users DB", "kind": "database" }
+  ],
+  "messages": [
+    "user -> api: POST /login",
+    "api -> db: Verify credentials",
+    {
+      "alt": [
+        { "when": "valid", "messages": ["db --> api: User record", "api --> user: 200 JWT"] },
+        { "when": "invalid", "messages": ["db --> api: Mismatch", "api --> user: 401 Unauthorized"] }
+      ]
+    }
+  ]
+}`,
+          chen: `{
+  "type": "chen",
+  "title": "University Courses",
+  "entities": [
+    { "id": "student", "label": "Student", "attributes": [{ "name": "id", "kind": "key" }, "name"] },
+    { "id": "course", "label": "Course", "attributes": [{ "name": "code", "kind": "key" }, "title"] }
+  ],
+  "relationships": [
+    {
+      "id": "enrolls",
+      "label": "ENROLLS",
+      "attributes": ["grade"],
+      "participants": [
+        { "entity": "student", "cardinality": "N" },
+        { "entity": "course", "cardinality": "M" }
+      ]
+    }
+  ]
+}`,
+          state: `{
+  "type": "state",
+  "title": "Ticket Lifecycle",
+  "states": [
+    { "id": "s0", "kind": "initial" },
+    { "id": "open", "label": "Open" },
+    { "id": "in_progress", "label": "In Progress" },
+    { "id": "resolved", "label": "Resolved" },
+    { "id": "cancelled", "label": "Cancelled", "kind": "exception" },
+    { "id": "s1", "kind": "final" }
+  ],
+  "transitions": [
+    "s0 -> open: create",
+    "open -> in_progress: assign",
+    "in_progress -> resolved: resolve",
+    "open -> cancelled: cancel",
+    "resolved -> s1: close",
+    "cancelled -> s1: archive"
+  ]
+}`,
+          class: `{
+  "type": "class",
+  "title": "Orders Domain",
+  "classes": [
+    { "id": "Order", "attributes": ["+ id: UUID", "- status: OrderStatus"], "methods": ["+ total(): Money"] },
+    { "id": "OrderLine", "attributes": ["+ qty: int", "+ price: Money"], "methods": ["+ subtotal(): Money"] },
+    { "id": "OrderStatus", "stereotype": "enum", "attributes": ["PLACED", "PAID", "CANCELLED"] }
+  ],
+  "relations": [
+    "Order 1 *-- 1..* OrderLine : has",
+    "Order ..> OrderStatus"
+  ]
+}`
+        }
+      };
+
+      const PRESETS = {
+        es: {
+          architecture: [
+            "App de entregas con app móvil, API Gateway, microservicio de pedidos, caché Redis, cola Kafka, PostgreSQL y pasarela de pagos.",
+            "Plataforma SaaS con frontend React, BFF GraphQL, servicio de auth, workers asíncronos, S3 y proveedor de correo."
+          ],
+          workflow: [
+            "Soporte técnico con carriles Cliente, Soporte N1 e Ingeniería: crear ticket, clasificar prioridad, escalar si es crítico y cerrar.",
+            "Pipeline CI/CD desde git push: lint, tests, decisión de cobertura, staging, aprobación manual y despliegue a producción."
+          ],
+          erd: [
+            "Base de datos de clínica: pacientes, médicos, especialidades, citas, recetas médicas y facturas con claves foráneas exactas.",
+            "Plataforma de cursos online: usuarios, instructores, cursos, módulos, lecciones, inscripciones y pagos."
+          ],
+          sequence: [
+            "Autenticación OAuth2 PKCE entre Usuario, SPA, Backend e IdP con intercambio de código, refresh token y error 401.",
+            "Webhook de pago con verificación de firma, idempotencia en Redis, actualización en DB y reintento por timeout."
+          ],
+          chen: [
+            "Biblioteca universitaria: libros, ejemplares (entidad débil), autores, socios y préstamos con atributos clave y derivados.",
+            "Aerolínea: aeropuertos, vuelos, escalas (entidad débil), pasajeros y reservas con participación total."
+          ],
+          state: [
+            "Ciclo de vida de suscripción SaaS: prueba gratis, activa, pago fallido, suspendida, cancelada y expirada.",
+            "Ciclo de vida de un pull request: borrador, en revisión, cambios solicitados, aprobado, fusionado y cerrado."
+          ],
+          class: [
+            "Sistema de biblioteca UML: clase abstracta Material, Libro y Revista, interfaz Prestable, Usuario, Prestamo y enum Estado.",
+            "Motor de notificaciones UML: interfaz Canal, Email y SMS, Gestor, Plantilla y enum Prioridad."
+          ]
+        },
+        en: {
+          architecture: [
+            "Delivery platform with mobile app, API Gateway, orders service, Redis cache, Kafka queue, PostgreSQL and payment provider.",
+            "Multi-tenant SaaS with web frontend, GraphQL gateway, auth service, async worker functions, object storage and email provider."
+          ],
+          workflow: [
+            "Incident triage with Customer, L1 Support and Engineering lanes: create ticket, severity check, escalate P1, resolve and close.",
+            "CI/CD release pipeline from git push: lint, unit tests, coverage gate, staging deploy, manual approval and production."
+          ],
+          erd: [
+            "Medical clinic database: patients, doctors, specialties, appointments, prescriptions and invoices with typed foreign keys.",
+            "Online learning platform: users, instructors, courses, modules, lessons, enrollments and payments."
+          ],
+          sequence: [
+            "OAuth2 PKCE login flow between User, SPA, Backend and Identity Provider with token exchange, retry loop and 401 branch.",
+            "Payment webhook handler with signature check, Redis idempotency, DB transaction and async receipt event."
+          ],
+          chen: [
+            "University library in Chen notation: books, copies (weak entity), authors, members and loans with key and derived attributes.",
+            "Airline model in Chen notation: airports, flights, legs (weak entity), passengers and bookings with total participation."
+          ],
+          state: [
+            "SaaS subscription lifecycle: trial, active, past due, suspended, cancelled and expired.",
+            "Pull request lifecycle: draft, in review, changes requested, approved, merged and closed."
+          ],
+          class: [
+            "Library domain in UML: abstract Media, Book and Magazine, Borrowable interface, Member, Loan and Status enum.",
+            "Notification engine in UML: NotificationChannel interface, Email and SMS, Dispatcher, Template and Priority enum."
+          ]
+        }
+      };
+
+      const bldType = document.getElementById("bldType");
+      const bldTheme = document.getElementById("bldTheme");
+      const bldApiKey = document.getElementById("bldApiKey");
+      const bldPrompt = document.getElementById("bldPrompt");
+      const bldJson = document.getElementById("bldJson");
+      const bldDiag = document.getElementById("bldDiag");
+      const bldIframe = document.getElementById("bldIframe");
+      const bldEmpty = document.getElementById("bldEmpty");
+      const bldDownloadHtml = document.getElementById("bldDownloadHtml");
+      const bldOpenTab = document.getElementById("bldOpenTab");
+      const bldGenerateBtn = document.getElementById("bldGenerateBtn");
+      const bldRenderBtn = document.getElementById("bldRenderBtn");
+
+      function escapeHtml(s) {
+        return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      }
+
+      function t(k) { return I18N[state.lang][k]; }
+
+      function populateSelect(el, opts, fallback) {
+        const prev = el.value || fallback;
+        el.innerHTML = opts.map(function (o) {
+          return '<option value="' + escapeHtml(o[0]) + '">' + escapeHtml(o[1]) + "</option>";
+        }).join("");
+        if (opts.some(function (o) { return o[0] === prev; })) el.value = prev;
+      }
+
+      function syncModeLabel() {
+        const isDark = root.getAttribute("data-mode") === "dark";
+        document.getElementById("modeLabel").textContent = state.lang === "es" ? (isDark ? "B/N" : "N/B") : (isDark ? "B/W" : "W/B");
+      }
+
+      function renderPresets() {
+        const key = bldType.value || "architecture";
+        const list = PRESETS[state.lang][key] || [];
+        const wrap = document.getElementById("bldPresetBtns");
+        wrap.innerHTML = list.map(function (txt, idx) {
+          const short = txt.length > 60 ? txt.slice(0, 60) + "..." : txt;
+          return '<button type="button" class="preset-btn" data-pidx="' + idx + '">' + escapeHtml(short) + "</button>";
+        }).join("");
+        wrap.querySelectorAll(".preset-btn").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            bldPrompt.value = list[Number(btn.dataset.pidx)];
+            bldPrompt.focus();
+          });
+        });
+      }
+
+      function updateStatusUI() {
+        const badge = document.getElementById("engineStatusBadge");
+        const keyStatus = document.getElementById("bldKeyStatus");
+
+        if (state.serverOnline) {
+          badge.textContent = t("statusOnline");
+          badge.classList.add("badge-inv");
+        } else {
+          badge.textContent = t("statusOffline");
+          badge.classList.remove("badge-inv");
+        }
+
+        if (!state.serverOnline) {
+          keyStatus.innerHTML = "<strong>OFFLINE:</strong> " + escapeHtml(t("diagOffline"));
+        } else if (state.serverKeyConfigured) {
+          keyStatus.innerHTML = '<span class="badge badge-inv">GEMINI $0</span> ' + escapeHtml(t("keyServerReady"));
+        } else {
+          keyStatus.innerHTML = '<span class="badge">GEMINI BYOK</span> ' + escapeHtml(t("keyByokOnly"));
+        }
+      }
+
+      function renderDiag(lines) {
+        if (!lines || !lines.length) {
+          bldDiag.innerHTML = '<div class="builder-diag-line">' + escapeHtml(t("diagOk")) + "</div>";
+          return;
+        }
+        bldDiag.innerHTML = lines.map(function (item) {
+          if (item.text) {
+            const cls = item.severity === "error" ? "badge badge-inv" : "badge";
+            const tag = item.severity === "error" ? "ERROR" : item.severity === "ok" ? "OK" : "INFO";
+            return '<div class="builder-diag-line"><span class="' + cls + '">' + tag + "</span> " + escapeHtml(item.text) + "</div>";
+          }
+          const isErr = item.severity === "error";
+          const cls = isErr ? "badge badge-inv" : "badge";
+          return '<div class="builder-diag-line"><span class="' + cls + '">' + escapeHtml((item.severity || "info").toUpperCase()) +
+            "</span> <code>" + escapeHtml(item.code || "") + "</code> " +
+            (item.path ? "<strong>" + escapeHtml(item.path) + "</strong>: " : "") +
+            escapeHtml(item.message || "") +
+            (item.hint ? ' <span style="color:var(--fg-muted)">(' + escapeHtml(item.hint) + ")</span>" : "") +
+          "</div>";
+        }).join("");
+      }
+
+      function loadTemplate() {
+        const key = bldType.value || "architecture";
+        bldJson.value = TEMPLATES[state.lang][key];
+        renderDiag([{ severity: "info", text: t("diagReady") }]);
+      }
+
+      function showHtml(html) {
+        state.lastBuiltHtml = html;
+        bldEmpty.style.display = "none";
+        bldIframe.style.display = "block";
+        bldIframe.srcdoc = html;
+        bldDownloadHtml.disabled = false;
+        bldOpenTab.disabled = false;
+      }
+
+      async function compileJson() {
+        const raw = bldJson.value.trim();
+        if (!raw) return;
+        const lbl = document.getElementById("bldRenderLabel");
+        bldRenderBtn.disabled = true;
+        lbl.textContent = t("compiling");
+        try {
+          const res = await fetch("/api/render", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ json: raw, theme: bldTheme.value || "dark" })
+          });
+          const data = await res.json();
+          if (data.ok && data.html) {
+            showHtml(data.html);
+            const lines = [{ severity: "ok", text: t("diagOk") }];
+            if (Array.isArray(data.issues)) lines.push.apply(lines, data.issues);
+            renderDiag(lines);
+          } else {
+            renderDiag(data.issues && data.issues.length ? data.issues : [{ severity: "error", text: data.error || "Invalid JSON" }]);
+          }
+        } catch (err) {
+          renderDiag([{ severity: "error", text: t("diagOffline") }]);
+        } finally {
+          bldRenderBtn.disabled = false;
+          lbl.textContent = t("compileBtn");
+        }
+      }
+
+      async function generateAi() {
+        const prompt = bldPrompt.value.trim();
+        if (!prompt) { bldPrompt.focus(); return; }
+        const lbl = document.getElementById("bldGenLabel");
+        bldGenerateBtn.disabled = true;
+        lbl.textContent = t("generating");
+        renderDiag([{ severity: "info", text: t("generating") + " (GOOGLE GEMINI)..." }]);
+        try {
+          const res = await fetch("/api/generate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              prompt: prompt,
+              type: bldType.value || "architecture",
+              theme: bldTheme.value || "dark",
+              lang: state.lang,
+              apiKey: bldApiKey.value.trim()
+            })
+          });
+          const data = await res.json();
+          if (data.json) bldJson.value = data.json;
+          if (data.ok && data.html) {
+            showHtml(data.html);
+            const meta = t("diagOk") + (data.repaired ? " " + t("diagRepaired") : "") +
+              (data.model ? " [" + data.provider + " / " + data.model + "]" : "");
+            const lines = [{ severity: "ok", text: meta }];
+            if (Array.isArray(data.issues)) lines.push.apply(lines, data.issues);
+            renderDiag(lines);
+          } else {
+            const lines = [];
+            if (data.error) lines.push({ severity: "error", text: data.error });
+            if (Array.isArray(data.issues)) lines.push.apply(lines, data.issues);
+            renderDiag(lines.length ? lines : [{ severity: "error", text: "Generation failed" }]);
+          }
+        } catch (err) {
+          renderDiag([{ severity: "error", text: t("diagOffline") }]);
+        } finally {
+          bldGenerateBtn.disabled = false;
+          lbl.textContent = t("generateBtn");
+        }
+      }
+
+      function renderI18n(resetTemplate) {
+        document.documentElement.lang = state.lang;
+        document.title = t("pageTitle");
+        document.querySelectorAll("[data-i18n]").forEach(function (el) {
+          const val = t(el.dataset.i18n);
+          if (typeof val === "string") el.textContent = val;
+        });
+        document.querySelectorAll("[data-i18n-html]").forEach(function (el) {
+          const val = t(el.dataset.i18nHtml);
+          if (typeof val === "string") el.innerHTML = val;
+        });
+        populateSelect(bldType, VALID_TYPES.map(function (k) { return [k, I18N[state.lang].types[k]]; }), initType);
+        populateSelect(bldTheme, I18N[state.lang].themes, "dark");
+        bldApiKey.placeholder = t("apiKeyPh");
+        bldPrompt.placeholder = t("promptPh");
+        document.getElementById("bldFreeLinks").innerHTML = t("freeLinks");
+        syncModeLabel();
+        renderPresets();
+        updateStatusUI();
+        if (resetTemplate) loadTemplate();
+      }
+
+      async function probeBackend() {
+        if (location.protocol === "file:") {
+          state.serverOnline = false;
+          updateStatusUI();
+          return;
+        }
+        try {
+          const r = await fetch("/api/generate", { method: "GET" });
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          const data = await r.json();
+          if (data && data.ok) {
+            state.serverOnline = true;
+            state.serverKeyConfigured = Boolean(data.serverKeyConfigured);
+          }
+        } catch (e) {
+          state.serverOnline = false;
+        }
+        updateStatusUI();
+        if (state.serverOnline && bldJson.value.trim()) compileJson();
+      }
+
+      function syncKeyInput() {
+        try { bldApiKey.value = sessionStorage.getItem("trazoflow_key_gemini") || ""; } catch (e) {}
+      }
+
+      document.querySelectorAll("[data-langbtn]").forEach(function (btn) {
+        btn.classList.toggle("active", btn.dataset.langbtn === state.lang);
+        btn.addEventListener("click", function () {
+          state.lang = btn.dataset.langbtn;
+          try { localStorage.setItem("trazoflow_lang", state.lang); } catch (e) {}
+          document.querySelectorAll("[data-langbtn]").forEach(function (b) { b.classList.toggle("active", b === btn); });
+          renderI18n(false);
+        });
+      });
+
+      document.getElementById("toggleMode").addEventListener("click", function () {
+        const next = root.getAttribute("data-mode") === "dark" ? "light" : "dark";
+        root.setAttribute("data-mode", next);
+        try { localStorage.setItem("trazoflow_mode", next); } catch (e) {}
+        syncModeLabel();
+      });
+
+      document.getElementById("toggleScanlines").addEventListener("click", function () {
+        const on = root.getAttribute("data-scanlines") === "on";
+        root.setAttribute("data-scanlines", on ? "off" : "on");
+        document.getElementById("scanLabel").textContent = on ? "SCAN: OFF" : "SCAN: ON";
+      });
+
+      bldApiKey.addEventListener("input", function () {
+        try { sessionStorage.setItem("trazoflow_key_gemini", bldApiKey.value.trim()); } catch (e) {}
+      });
+      bldType.addEventListener("change", function () {
+        renderPresets();
+        loadTemplate();
+        if (state.serverOnline) compileJson();
+      });
+      bldTheme.addEventListener("change", function () {
+        if (state.lastBuiltHtml && state.serverOnline) compileJson();
+      });
+
+      document.getElementById("bldLoadTemplate").addEventListener("click", loadTemplate);
+      bldRenderBtn.addEventListener("click", compileJson);
+      bldGenerateBtn.addEventListener("click", generateAi);
+
+      document.getElementById("bldCopyJsonBtn").addEventListener("click", function () {
+        const btn = this;
+        const span = btn.querySelector("span");
+        const finish = function () {
+          span.textContent = t("copied");
+          btn.classList.add("active");
+          setTimeout(function () { span.textContent = t("copy"); btn.classList.remove("active"); }, 1400);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(bldJson.value).then(finish).catch(finish);
+        } else {
+          finish();
+        }
+      });
+
+      bldJson.addEventListener("keydown", function (e) {
+        if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+          e.preventDefault();
+          compileJson();
+        } else if (e.key === "Tab") {
+          e.preventDefault();
+          const s = this.selectionStart;
+          const end = this.selectionEnd;
+          this.value = this.value.substring(0, s) + "  " + this.value.substring(end);
+          this.selectionStart = this.selectionEnd = s + 2;
+        }
+      });
+
+      bldDownloadHtml.addEventListener("click", function () {
+        if (!state.lastBuiltHtml) return;
+        const blob = new Blob([state.lastBuiltHtml], { type: "text/html;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "trazo-" + (bldType.value || "diagram") + ".html";
+        a.click();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      });
+
+      bldOpenTab.addEventListener("click", function () {
+        if (!state.lastBuiltHtml) return;
+        const blob = new Blob([state.lastBuiltHtml], { type: "text/html;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        window.open(url, "_blank", "noopener");
+      });
+
+      // Boot
+      renderI18n(true);
+      syncKeyInput();
+      probeBackend();
+    })();
+  </script>
+</body>
+</html>

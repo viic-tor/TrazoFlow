@@ -1,0 +1,38 @@
+{
+  "type": "architecture",
+  "title": "Tienda de Impresión Fotográfica",
+  "description": "Cómo fluye un pedido desde la tienda web hasta el laboratorio de impresión.",
+  "nodes": [
+    { "id": "cliente", "label": "Cliente", "kind": "user" },
+    { "id": "tienda", "label": "Tienda Web", "kind": "client" },
+    { "id": "gateway", "label": "API Gateway", "kind": "gateway" },
+    {
+      "id": "pedidos",
+      "label": "Servicio de Pedidos",
+      "kind": "service",
+      "note": "Gestiona el ciclo del pedido: creado, pagado, impreso y enviado.",
+      "source": "services/pedidos/src/index.ts:24"
+    },
+    { "id": "catalogo", "label": "Servicio de Catálogo", "kind": "service" },
+    { "id": "bd_pedidos", "label": "BD de Pedidos", "kind": "database" },
+    { "id": "cache", "label": "Caché de Precios", "kind": "cache" },
+    { "id": "eventos", "label": "Eventos de Pedidos", "kind": "queue" },
+    { "id": "laboratorio", "label": "Worker de Laboratorio", "kind": "function" },
+    { "id": "pagos", "label": "Pasarela de Pagos", "kind": "external" }
+  ],
+  "groups": [
+    { "id": "backend", "label": "Backend", "children": ["pedidos", "catalogo", "datos", "eventos"] },
+    { "id": "datos", "label": "Almacenes de Datos", "children": ["bd_pedidos", "cache"] }
+  ],
+  "edges": [
+    "cliente -> tienda: navega",
+    "tienda -> gateway: HTTPS",
+    "gateway -> pedidos: crear pedido",
+    "gateway -> catalogo: listar productos",
+    "catalogo -> cache: leer precios",
+    "pedidos -> bd_pedidos: guardar pedido",
+    "pedidos -> pagos: cobrar tarjeta",
+    "pedidos ~> eventos: pedido.pagado",
+    "eventos ~> laboratorio: enviar trabajo"
+  ]
+}

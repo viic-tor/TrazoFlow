@@ -1,0 +1,62 @@
+{
+  "type": "class",
+  "title": "Tienda en Línea",
+  "description": "Los clientes realizan pedidos con líneas de productos, pagados con tarjeta o PayPal.",
+  "classes": [
+    {
+      "id": "Persona",
+      "stereotype": "abstract",
+      "attributes": ["+ nombre: String", "+ correo: String"],
+      "methods": ["+ nombreVisible(): String"]
+    },
+    {
+      "id": "Cliente",
+      "attributes": ["+ id: UUID", "- puntos: int"],
+      "methods": ["+ crearPedido(): Pedido"]
+    },
+    {
+      "id": "Pedido",
+      "attributes": ["+ id: UUID", "- estado: EstadoPedido", "+ fechaCreacion: Date"],
+      "methods": ["+ total(): Dinero", "+ cancelar(): void"]
+    },
+    {
+      "id": "LineaPedido",
+      "attributes": ["+ cantidad: int", "+ precioUnitario: Dinero"],
+      "methods": ["+ subtotal(): Dinero"]
+    },
+    {
+      "id": "Producto",
+      "attributes": ["+ sku: String", "+ nombre: String", "+ precio: Dinero"]
+    },
+    {
+      "id": "Pago",
+      "stereotype": "interface",
+      "methods": ["+ pagar(monto: Dinero): Recibo", "+ reembolsar(): void"]
+    },
+    {
+      "id": "PagoTarjeta",
+      "attributes": ["- numeroTarjeta: String"],
+      "methods": ["+ pagar(monto: Dinero): Recibo"]
+    },
+    {
+      "id": "PagoPayPal",
+      "attributes": ["- cuenta: String"],
+      "methods": ["+ pagar(monto: Dinero): Recibo"]
+    },
+    {
+      "id": "EstadoPedido",
+      "stereotype": "enum",
+      "attributes": ["CREADO", "PAGADO", "ENVIADO", "CANCELADO"]
+    }
+  ],
+  "relations": [
+    "Cliente --|> Persona",
+    "PagoTarjeta ..|> Pago",
+    "PagoPayPal ..|> Pago",
+    "Cliente 1 -- 0..* Pedido : realiza",
+    "Pedido 1 *-- 1..* LineaPedido",
+    "LineaPedido * --> 1 Producto : de",
+    "Pedido 1 o-- 0..* Pago : pagado con",
+    "Pedido ..> EstadoPedido"
+  ]
+}

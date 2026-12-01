@@ -1,0 +1,62 @@
+{
+  "type": "erd",
+  "title": "Tienda en Línea",
+  "description": "Clientes, sus pedidos y el registro de pago de cada compra.",
+  "tables": [
+    {
+      "id": "clientes",
+      "note": "Una fila por cuenta, incluyendo invitados.",
+      "source": "db/migraciones/001_clientes.sql:1",
+      "columns": [
+        "id uuid pk",
+        "correo text unique",
+        "nombre_completo text",
+        "direccion_predeterminada_id uuid fk direcciones.id null",
+        "creado_en timestamp with time zone"
+      ]
+    },
+    {
+      "id": "direcciones",
+      "columns": ["id uuid pk", "cliente_id uuid fk clientes.id", "linea1 text", "ciudad text", "codigo_postal text null"]
+    },
+    {
+      "id": "pedidos",
+      "columns": [
+        "id uuid pk",
+        "cliente_id uuid fk clientes.id",
+        "direccion_envio_id uuid fk direcciones.id",
+        { "name": "estado", "type": "text", "note": "pendiente, pagado, enviado o cancelado." },
+        "fecha_pedido timestamp with time zone"
+      ]
+    },
+    {
+      "id": "items_pedido",
+      "columns": [
+        "id uuid pk",
+        "pedido_id uuid fk pedidos.id",
+        "producto_id uuid fk productos.id",
+        "cantidad int",
+        "precio_unitario numeric(10, 2)"
+      ]
+    },
+    {
+      "id": "productos",
+      "columns": ["id uuid pk", "sku text unique", "nombre text", "categoria_id int fk categorias.id", "precio numeric(10, 2)"]
+    },
+    {
+      "id": "categorias",
+      "columns": ["id int pk", "padre_id int fk categorias.id null", "nombre text"]
+    },
+    {
+      "id": "pagos",
+      "source": "db/migraciones/004_pagos.sql:1",
+      "columns": [
+        "id uuid pk",
+        "pedido_id uuid fk pedidos.id unique",
+        "monto numeric(10, 2)",
+        "ref_proveedor text null",
+        "pagado_en timestamp with time zone null"
+      ]
+    }
+  ]
+}
