@@ -177,8 +177,8 @@ async function callGoogleGemini(apiKey, systemPrompt, userPrompt) {
       return { text, modelUsed: model };
     } catch (err) {
       lastErr = err;
-      // Retry next candidate on model-not-found or model-specific quota exhaustion
-      if (err?.status === 404 || err?.status === 429) continue;
+      // Retry next candidate on model-not-found, quota exhaustion, or temporary 5xx demand spikes
+      if ([404, 429, 500, 502, 503, 504].includes(err?.status)) continue;
       throw err;
     }
   }
